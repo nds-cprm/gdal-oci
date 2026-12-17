@@ -1,6 +1,6 @@
 # Reusable workflow: builds, tests, scans and publishes a multi-platform image made of one or more
 # variants (Dockerfile stages), e.g. a release and its -devel. Used by the images built on top of
-# ndscprm/gdal (mapserver-oci, mapproxy-oci, pygeoapi-oci, geonode-base, by @main) and by the base image itself
+# ndscprm/gdal (mapserver-oci, mapproxy-oci, pygeoapi-oci, by @main) and by the base image itself
 # (publish-image.yml of this repository); see the "Workflow reutilizável" section of the README for the
 # inputs and an example.
 #
@@ -10,7 +10,8 @@
 #            they share the stages they have in common (same build), then each variant's test runs.
 #            Images are pushed by digest only (no tag); with push: false they are only loaded and tested
 #   scan     Trivy and Grype on the variants with "scan": true, before any tag exists; reports go to code
-#            scanning, sbom-require checks the SBOM attestation, and fail-on-severity turns fixable
+#            scanning (Grype only with what Trivy did not report, so the alerts are not duplicated),
+#            sbom-require checks the SBOM attestation, and fail-on-severity turns fixable
 #            vulnerabilities into a failure (Grype)
 #   merge    creates the multi-platform tags: the moving one (variant "tag", with {version}) and a dated
 #            one, <tag>-<YYYYMMDD> (UTC; .2, .3... for later builds on the same day, never overwritten);
@@ -371,7 +372,8 @@ jobs:
   #          components built from source (GDAL, Arrow, Thrift, CPython...), and it does not recognize the
   #          Debian packages in the BuildKit SBOM. Report only
   #   Grype  scans the BuildKit SBOM attestation, the only place with the CycloneDX files of ndscprm/gdal in
-  #          /opt/geosgb/share/sbom, and matches those components by CPE. Report and gate
+  #          /opt/geosgb/share/sbom, and matches those components by CPE. Report (only the results Trivy
+  #          did not report) and gate (all of them)
   # No Docker Hub push token here: the scanners are third-party code with network access
   scan:
     needs: [prepare, build]
@@ -492,10 +494,50 @@ jobs:
         fail-build: false
         output-format: sarif
 
+    # Grype and Trivy find the same Debian and Python packages, and code scanning does not merge alerts of
+    # different tools: only the Grype results that Trivy did not report (same vulnerability id and package)
+    # are uploaded, i.e. the components that only the SBOM shows (GDAL, Arrow, Thrift, JARs...). The gate
+    # below runs Grype again on the whole SBOM, so it is not affected. Without Trivy results nothing is dropped
+    - name: Keep only the Grype results not reported by Trivy
+      id: grype-unique
+      env:
+        GRYPE_SARIF: ${{ steps.grype.outputs.sarif }}
+        # public advisory database, read-only
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # Grype names language-package vulnerabilities by their GitHub advisory (GHSA-...), Trivy by the CVE
+        # when there is one: the CVE of each GHSA comes from the advisory database. A failed lookup only
+        # leaves that result in the report
+        aliases='{}'
+        for ghsa in $(jq -r '.runs[].results[].ruleId' "$GRYPE_SARIF" | grep -oE '^GHSA(-[0-9a-z]{4}){3}' | sort -u); do
+          cve=$(gh api "advisories/${ghsa}" --jq '.cve_id // empty' 2> /dev/null) || cve=
+          if [ -n "$cve" ]; then
+            aliases=$(jq -c --arg g "$ghsa" --arg c "$cve" '.[$g] = $c' <<< "$aliases")
+          fi
+        done
+        jq --slurpfile trivy trivy.sarif --argjson alias "$aliases" '
+          def key($id; $pkg): ($id | ascii_upcase) + " " + ($pkg | ascii_downcase);
+          # Trivy: ruleId is the vulnerability id, the package is in the message ("Package: <name>")
+          ([$trivy[0].runs[].results[]
+            | key(.ruleId; ((.message.text | capture("Package: (?<p>\\S+)").p) // ""))]
+           | map({key: ., value: true}) | from_entries) as $seen
+          | .runs |= map(.results |= map(
+              # Grype: "... package: <name>, version <v> was found at ...", ruleId "<id>-<name>"
+              ((.message.text | capture("package: (?<p>[^,]+), version").p) // "") as $pkg
+              | (.ruleId | if $pkg != "" and endswith("-" + $pkg) then .[0:(length - ($pkg | length) - 1)] else . end) as $id
+              | (($alias[$id]) // "") as $cve
+              | select($pkg == ""
+                  or ((($seen[key($id; $pkg)] // false) or ($cve != "" and ($seen[key($cve; $pkg)] // false))) | not))))
+        ' "$GRYPE_SARIF" > grype-unique.sarif
+        total=$(jq '[.runs[].results[]] | length' "$GRYPE_SARIF")
+        kept=$(jq '[.runs[].results[]] | length' grype-unique.sarif)
+        echo "Grype: ${total} results, ${kept} not reported by Trivy (uploaded)"
+        echo "Grype: ${total} results, ${kept} not reported by Trivy (uploaded to code scanning)" >> "$GITHUB_STEP_SUMMARY"
+
     - name: Upload Grype SARIF result
       uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
       with:
-        sarif_file: ${{ steps.grype.outputs.sarif }}
+        sarif_file: grype-unique.sarif
         category: grype-${{ matrix.variant }}-${{ matrix.arch }}
 
     # the gate itself, after the reports are uploaded so they are visible even when it fails
