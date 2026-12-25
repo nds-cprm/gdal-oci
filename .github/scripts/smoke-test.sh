@@ -1,6 +1,6 @@
 #!/bin/sh
 # Smoke test de uma imagem (release-py, devel ou release-nopy): versões, drivers, bindings Python e UID arbitrário.
-# Uso: .github/scripts/smoke-test.sh <imagem> [release-nopy]   (ex.: docker.io/ndscprm/gdal:3.12.4-py3.12)
+# Uso: .github/scripts/smoke-test.sh <imagem> [release-nopy]   (ex.: docker.io/ndscprm/gdal:3.13.4-py3.14)
 # Com Podman: DOCKER=podman .github/scripts/smoke-test.sh <imagem> [release-nopy]
 # Com "release-nopy" (imagem sem Python), as verificações do venv viram verificações de que o Python não existe.
 set -eu

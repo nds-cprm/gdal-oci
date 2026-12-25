@@ -15,7 +15,7 @@ services:
       context: .
       args:
         GDAL_IMAGE: ${GDAL_IMAGE:-docker.io/ndscprm/gdal}
-        GDAL_TAG: ${GDAL_TAG:-3.12.4-py3.12}
+        GDAL_TAG: ${GDAL_TAG:-3.13.4-py3.14}
     # UID arbitrário: o nss_wrapper da imagem base cria o usuário virtual
     user: "12345:0"
     environment:

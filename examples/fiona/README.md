@@ -4,8 +4,8 @@ A wheel do `fiona` no PyPI traz um GDAL próprio: a 1.10.1 vem com o GDAL 3.9.2.
 
 ## Como funciona
 
-1. **Estágio `build`**, a partir do `devel` (`docker.io/ndscprm/gdal:3.12.4-py3.12-devel`): estende o virtualenv `/opt/geosgb/venv` com `pip install --no-binary fiona` e as dependências do `requirements.txt`. Em seguida, confere que o `fiona` ficou ligado ao GDAL da imagem.
-2. **Imagem final**, a partir do `release-py` (`docker.io/ndscprm/gdal:3.12.4-py3.12`): copia o venv estendido inteiro por cima do venv original.
+1. **Estágio `build`**, a partir do `devel` (`docker.io/ndscprm/gdal:3.13.4-py3.14-devel`): estende o virtualenv `/opt/geosgb/venv` com `pip install --no-binary fiona` e as dependências do `requirements.txt`. Em seguida, confere que o `fiona` ficou ligado ao GDAL da imagem.
+2. **Imagem final**, a partir do `release-py` (`docker.io/ndscprm/gdal:3.13.4-py3.14`): copia o venv estendido inteiro por cima do venv original.
 
 Isso funciona porque o venv está no mesmo caminho nas duas imagens e as duas usam o mesmo Python. O venv estendido já contém tudo o que vinha na imagem (`osgeo`, numpy) mais os pacotes novos.
 
@@ -28,7 +28,7 @@ docker run --rm fiona-gdal
 Saída esperada:
 
 ```
-fiona 1.10.1 | GDAL do fiona: 3.12.4 | GDAL da imagem: 3.12.4
+fiona 1.10.1 | GDAL do fiona: 3.13.4 | GDAL da imagem: 3.13.4
 GeoPackage gravado e relido com 1 feição(ões); shapely 2.1.2
 ```
 
@@ -37,7 +37,7 @@ Build args:
 | Arg | Padrão | Descrição |
 |---|---|---|
 | `GDAL_IMAGE` | `docker.io/ndscprm/gdal` | Repositório das imagens base |
-| `GDAL_TAG` | `3.12.4-py3.12` | Tag do `release-py`. O `devel` usa a mesma tag com o sufixo `-devel` |
+| `GDAL_TAG` | `3.13.4-py3.14` | Tag do `release-py`. O `devel` usa a mesma tag com o sufixo `-devel` |
 | `FIONA_VERSION` | `1.10.1` | Versão do fiona a compilar |
 
 ## Pontos importantes

@@ -1,7 +1,7 @@
 # fiona compilado contra o GDAL da imagem, estendendo o venv do devel
 # GDAL_TAG é usado nos dois estágios, então devel e release-py são sempre da mesma versão
 ARG GDAL_IMAGE=docker.io/ndscprm/gdal
-ARG GDAL_TAG=3.12.4-py3.12
+ARG GDAL_TAG=3.13.4-py3.14
 
 # 1) Estende o venv no devel, que tem compilador e headers do GDAL
 FROM ${GDAL_IMAGE}:${GDAL_TAG}-devel AS build

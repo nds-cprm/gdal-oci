@@ -54,6 +54,14 @@ on:
         required: false
         type: string
         default: ^[0-9]+\.[0-9]+\.[0-9]+$
+      key:
+        description: >-
+          Identifies this call when a workflow publishes several versions of the same image ([a-z0-9.-], e.g.
+          gdal3.12): keeps the artifacts, the build cache and the code scanning categories of each one
+          apart. The tags must differ too
+        required: false
+        type: string
+        default: ""
       context:
         description: Build context, relative to the repository root
         required: false
@@ -184,6 +192,7 @@ jobs:
       id: variants
       env:
         IMAGE: ${{ inputs.image }}
+        KEY: ${{ inputs.key }}
         VARIANTS: ${{ inputs.variants }}
         BUILD_ARGS: ${{ inputs.build-args }}
         LABELS: ${{ inputs.labels }}
@@ -196,6 +205,10 @@ jobs:
           "" | negligible | low | medium | high | critical) ;;
           *) echo "::error::invalid fail-on-severity '${FAIL_ON_SEVERITY}'"; exit 1 ;;
         esac
+        if [ -n "$KEY" ] && ! [[ "$KEY" =~ ^[a-z0-9][a-z0-9.-]*$ ]]; then
+          echo "::error::invalid key '${KEY}'"
+          exit 1
+        fi
         # defaults filled in, so the other jobs read every field without checks
         checked=$(jq -ce '
           if type != "array" or length == 0 then error("variants must be a non-empty JSON array") else . end
@@ -238,8 +251,10 @@ jobs:
           echo "scan=$(jq -c 'map(select(.scan) | .name)' <<< "$checked")"
           echo "build-args=${args_json}"
           echo "labels=${labels_json}"
-          # artifact names and cache scopes: unique per image, so a caller can build several images
-          echo "slug=$(tr -c 'a-zA-Z0-9\n' '-' <<< "${IMAGE##*/}")"
+          # artifact names and cache scopes: unique per image and key, so a caller can build several images,
+          # or several versions of one. The key is a prefix: as a suffix, the digests-<slug>-* pattern of the
+          # merge job of the call without a key would also match the digests of the others
+          echo "slug=$(tr -c 'a-zA-Z0-9\n' '-' <<< "${KEY:+${KEY}-}${IMAGE##*/}")"
         } >> "$GITHUB_OUTPUT"
         jq . <<< "$checked"
 
@@ -477,12 +492,12 @@ jobs:
           --timeout 30m \
           --format sarif --output trivy.sarif "${args[@]}" "$REF"
 
-    # one category per variant and architecture, so an upload does not replace the others' results
+    # one category per variant and architecture (and key), so an upload does not replace the others' results
     - name: Upload Trivy SARIF result
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: trivy.sarif
-        category: trivy-${{ matrix.variant }}-${{ matrix.arch }}
+        category: trivy-${{ matrix.variant }}-${{ matrix.arch }}${{ inputs.key && format('-{0}', inputs.key) || '' }}
 
     # full report (all severities, fixed or not) for code scanning
     - name: Analyze with Grype
@@ -542,7 +557,7 @@ jobs:
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: grype-unique.sarif
-        category: grype-${{ matrix.variant }}-${{ matrix.arch }}
+        category: grype-${{ matrix.variant }}-${{ matrix.arch }}${{ inputs.key && format('-{0}', inputs.key) || '' }}
 
     # the gate itself, after the reports are uploaded so they are visible even when it fails
     - name: Fail on fixable ${{ inputs.fail-on-severity }} vulnerabilities

@@ -4,6 +4,14 @@ Pendências das análises de segurança de outubro de 2026. Os itens resolvidos 
 
 ## Prioridade média
 
+### Remover a linha anterior (GDAL 3.12.4, Python 3.12)
+O CI publica duas linhas ([CLAUDE.md](CLAUDE.md), "Publicação da base"). A anterior existe porque o pygeoapi-oci ainda só aceita Python 3.12, e dobra os builds e os scans da semana. A série 3.12 do GDAL não tem versão nova desde abril de 2026.
+
+- No pygeoapi-oci: trocar o `PYTHON: py3.12` do `publish-image.yml`, os `ARG GDAL_IMAGE_*` e regenerar os locks numa `-devel` com Python 3.14.
+- Aqui: passar o `base` do pygeoapi-oci para `image` na matriz do `dispatch`.
+- Depois, conferir quem mais usa as tags `3.12.4-*`, remover o job `image-previous` e os valores `PREVIOUS_*`, esvaziar o `statements` do VEX e tirar a linha do README e do [docs/DOCKERHUB.md](docs/DOCKERHUB.md).
+- Apagar as análises do code scanning com as categorias `*-previous`.
+
 ### Rodar como usuário não root
 As imagens não definem `USER`, então rodam como root, e as imagens derivadas herdam isso. O exemplo [examples/django](examples/django/) só roda sem root porque o `compose.yaml` define `user: "12345:0"`; o Dockerfile dele não define `USER`.
 
