@@ -1,7 +1,7 @@
-ARG PYTHON_VERSION=3.12
+ARG PYTHON_VERSION=3.14
 ARG DEBIAN_VERSION=trixie
 # global, so the release stages can put it in their labels
-ARG GDAL_VERSION=3.12.4
+ARG GDAL_VERSION=3.13.4
 
 ARG BASE_DIR=/opt/geosgb
 
@@ -226,7 +226,7 @@ RUN --mount=type=bind,source=requirements/gdal-build.txt,target=/tmp/gdal-build.
 ARG GDAL_VERSION
 # SHA256 of gdal-${GDAL_VERSION}.tar.gz, taken from a tarball whose .sig was verified against the
 # GPG key published in GDAL's docs (doc/source/download.rst, fingerprint 7B130E955B44D87CCE2765F0DBD81FF52EC2A42A)
-ARG GDAL_SHA256=68844ae29557b7efae4292c3b4cb3a3b8a79d14b765b89c5a7b17cbae7fa715a
+ARG GDAL_SHA256=5322358853bffd5d62f1123cfffb54197cfef71fb750fc5b5d549ad795f005ca
 # Release (default, also the published devel): -O3, no debug symbols. RelWithDebInfo: the same -O3 code plus
 # debug symbols, for a devel built locally to debug GDAL (the release stages are stripped anyway, so their
 # binaries are the same). The source tree stays in the devel either way

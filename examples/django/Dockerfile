@@ -1,6 +1,6 @@
 # GeoDjango sobre a imagem release-py do GDAL (sem compilação: Django usa o GDAL e o GEOS via ctypes)
 ARG GDAL_IMAGE=docker.io/ndscprm/gdal
-ARG GDAL_TAG=3.12.4-py3.12
+ARG GDAL_TAG=3.13.4-py3.14
 
 FROM ${GDAL_IMAGE}:${GDAL_TAG}
 

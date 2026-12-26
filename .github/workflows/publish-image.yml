@@ -22,13 +22,17 @@ permissions:
 
 # Actions are pinned by commit SHA (the comment is the release); Dependabot keeps them up to date
 jobs:
-  # Variants and tags: <GDAL_VERSION>-py<PYTHON_VERSION>[-devel] and <GDAL_VERSION>-nopy, from the ARG
-  # defaults in the Dockerfile. The reusable workflow replaces {version} (ARG GDAL_VERSION); the Python
-  # version is put in the tags here
+  # Two lines are published from the same Dockerfile: the current one (its ARG defaults) and the previous
+  # one (the PREVIOUS_* values below, passed as build args), kept until every derived image has moved to
+  # the current line (TODO.md). Tags: <GDAL_VERSION>-py<PYTHON_VERSION>[-devel] and <GDAL_VERSION>-nopy.
+  # The reusable workflow replaces {version} (GDAL_VERSION); the Python version is put in the tags here
   meta:
     runs-on: ubuntu-24.04
     outputs:
       variants: ${{ steps.variants.outputs.variants }}
+      previous-variants: ${{ steps.variants.outputs.previous-variants }}
+      previous-version: ${{ steps.variants.outputs.previous-version }}
+      previous-build-args: ${{ steps.variants.outputs.previous-build-args }}
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,21 +46,48 @@ jobs:
     # (TODO.md)
     - name: Variants
       id: variants
+      env:
+        PREVIOUS_GDAL_VERSION: 3.12.4
+        # verified like the GDAL_SHA256 of the Dockerfile (.sig of the tarball)
+        PREVIOUS_GDAL_SHA256: 68844ae29557b7efae4292c3b4cb3a3b8a79d14b765b89c5a7b17cbae7fa715a
+        PREVIOUS_PYTHON_VERSION: "3.12"
       run: |
         PYTHON_VERSION=$(sed -n 's/^ARG PYTHON_VERSION=//p' Dockerfile)
+        GDAL_VERSION=$(sed -n 's/^ARG GDAL_VERSION=//p' Dockerfile)
         test -n "$PYTHON_VERSION"
-        variants=$(jq -cn --arg py "$PYTHON_VERSION" '[
-          {name: "release-py", target: "release-py", tag: "{version}-py\($py)", scan: true,
-           "cache-to": true, "no-cache-filters": ["release-py"],
-           test: "sh .github/scripts/smoke-test.sh \"$IMAGE_REF\""},
-          {name: "devel", target: "devel", tag: "{version}-py\($py)-devel",
-           test: "sh .github/scripts/smoke-test.sh \"$IMAGE_REF\""},
-          {name: "release-nopy", target: "release-nopy", tag: "{version}-nopy", scan: true,
-           "no-cache-filters": ["release-nopy"],
-           test: "sh .github/scripts/smoke-test.sh \"$IMAGE_REF\" release-nopy"}
-        ]')
-        echo "variants=${variants}" >> "$GITHUB_OUTPUT"
-        jq . <<< "$variants"
+        test -n "$GDAL_VERSION"
+        # the -nopy tag only has the GDAL version: with the same one, a line would overwrite the other
+        if [ "$GDAL_VERSION" = "$PREVIOUS_GDAL_VERSION" ]; then
+          echo "::error::the current and the previous line have the same GDAL version (${GDAL_VERSION})"
+          exit 1
+        fi
+        variants() {
+          jq -cn --arg py "$1" '[
+            {name: "release-py", target: "release-py", tag: "{version}-py\($py)", scan: true,
+             "cache-to": true, "no-cache-filters": ["release-py"],
+             test: "sh .github/scripts/smoke-test.sh \"$IMAGE_REF\""},
+            {name: "devel", target: "devel", tag: "{version}-py\($py)-devel",
+             test: "sh .github/scripts/smoke-test.sh \"$IMAGE_REF\""},
+            {name: "release-nopy", target: "release-nopy", tag: "{version}-nopy", scan: true,
+             "no-cache-filters": ["release-nopy"],
+             test: "sh .github/scripts/smoke-test.sh \"$IMAGE_REF\" release-nopy"}
+          ]'
+        }
+        current=$(variants "$PYTHON_VERSION")
+        previous=$(variants "$PREVIOUS_PYTHON_VERSION")
+        {
+          echo "variants=${current}"
+          echo "previous-variants=${previous}"
+          echo "previous-version=${PREVIOUS_GDAL_VERSION}"
+          echo "previous-build-args<<EOF"
+          echo "GDAL_SHA256=${PREVIOUS_GDAL_SHA256}"
+          echo "PYTHON_VERSION=${PREVIOUS_PYTHON_VERSION}"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+        echo "current line: GDAL ${GDAL_VERSION}, Python ${PYTHON_VERSION}"
+        jq . <<< "$current"
+        echo "previous line: GDAL ${PREVIOUS_GDAL_VERSION}, Python ${PREVIOUS_PYTHON_VERSION}"
+        jq . <<< "$previous"
 
   # build, test, scan and tags in the reusable workflow of this repository (README, "Workflow
   # reutilizável"), the same file the derived images call, so every run of this workflow tests it. Gate: a
@@ -83,25 +114,68 @@ jobs:
       # only the SBOM attestation includes; thrift being there shows they were picked up
       sbom-require: thrift
 
+  # The previous line, with the same gate. Independent of the image job: a failure in one line does not
+  # stop the other
+  image-previous:
+    needs: meta
+    uses: ./.github/workflows/reusable-publish-image.yml
+    permissions:
+      contents: read
+      # upload of the SARIF reports to code scanning
+      security-events: write
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    with:
+      image: docker.io/ndscprm/gdal
+      version-arg: GDAL_VERSION
+      version: ${{ needs.meta.outputs.previous-version }}
+      build-args: ${{ needs.meta.outputs.previous-build-args }}
+      # keeps its artifacts, cache and code scanning categories apart from those of the image job
+      key: previous
+      variants: ${{ needs.meta.outputs.previous-variants }}
+      vex: vex/gdal-oci.openvex.json
+      fail-on-severity: critical
+      sbom-require: thrift
+
   # Starts the CI (publish-image.yml, workflow_dispatch) of the images built on ndscprm/gdal, now that the
   # moving tags point to the new build. The GITHUB_TOKEN cannot start workflows in other repositories, so
   # each job gets a short-lived token of the organization's GitHub App (installed on those repositories),
   # limited to its own repository and to "Actions: write". The App is set by the DERIVED_IMAGES_APP_CLIENT_ID
   # variable and the DERIVED_IMAGES_APP_PRIVATE_KEY secret; without the variable the job only warns, so the
-  # publication of the base image is not affected
+  # publication of the base image is not affected. Each repository gets the images of one line only (base:
+  # the job that built them), because its tags do not have the GDAL version: with both, one build would
+  # overwrite the other. If that line was not published, the repository is not started
   dispatch:
-    needs: image
-    if: github.event_name == 'schedule' || inputs.dispatch-derived
+    needs: [image, image-previous]
+    if: >-
+      !cancelled() && (github.event_name == 'schedule' || inputs.dispatch-derived)
+      && (needs.image.result == 'success' || needs.image-previous.result == 'success')
     strategy:
       fail-fast: false
       matrix:
-        repository: [mapserver-oci, mapproxy-oci, pygeoapi-oci]
+        include:
+        - repository: mapserver-oci
+          base: image
+        - repository: mapproxy-oci
+          base: image
+        # its CI and its locks only take Python 3.12 images
+        - repository: pygeoapi-oci
+          base: image-previous
     runs-on: ubuntu-24.04
     # nothing of the GITHUB_TOKEN is used
     permissions: {}
     env:
       REPOSITORY: ${{ github.repository_owner }}/${{ matrix.repository }}
+      BASE: ${{ matrix.base }}
+      # empty when that line was not published
+      IMAGES: ${{ needs[matrix.base].outputs.images }}
     steps:
+    - name: Base line not published
+      if: env.IMAGES == ''
+      run: |
+        echo "::warning::the ${BASE} job published no images: ${REPOSITORY} was not started"
+
     - name: GitHub App not configured
       if: vars.DERIVED_IMAGES_APP_CLIENT_ID == ''
       run: |
@@ -110,7 +184,7 @@ jobs:
     # revoked at the end of the job (skip-token-revoke is false by default)
     - name: Create a GitHub App token for ${{ matrix.repository }}
       id: app-token
-      if: vars.DERIVED_IMAGES_APP_CLIENT_ID != ''
+      if: vars.DERIVED_IMAGES_APP_CLIENT_ID != '' && env.IMAGES != ''
       uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
       with:
         client-id: ${{ vars.DERIVED_IMAGES_APP_CLIENT_ID }}
@@ -127,10 +201,10 @@ jobs:
       if: steps.app-token.outcome == 'success'
       env:
         GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        IMAGE_DEVEL: ${{ fromJSON(needs.image.outputs.images).devel }}
-        IMAGE_PY: ${{ fromJSON(needs.image.outputs.images).release-py }}
-        IMAGE_NOPY: ${{ fromJSON(needs.image.outputs.images).release-nopy }}
       run: |
+        IMAGE_DEVEL=$(jq -er '.devel' <<< "$IMAGES")
+        IMAGE_PY=$(jq -er '.["release-py"]' <<< "$IMAGES")
+        IMAGE_NOPY=$(jq -er '.["release-nopy"]' <<< "$IMAGES")
         gh workflow run publish-image.yml --repo "$REPOSITORY" --ref main \
           -f image_devel="$IMAGE_DEVEL" -f image_py="$IMAGE_PY" -f image_nopy="$IMAGE_NOPY"
         {

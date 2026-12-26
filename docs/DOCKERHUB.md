@@ -1,6 +1,6 @@
 # GDAL
 
-Base images with **GDAL 3.12 built from source**, Python bindings, Apache Arrow/Parquet (with **pyarrow** built against the same libraries) and the **Oracle Instant Client**, meant as a foundation for geospatial application images. Maintained by the Geological Survey of Brazil (SGB/CPRM).
+Base images with **GDAL built from source**, Python bindings, Apache Arrow/Parquet (with **pyarrow** built against the same libraries) and the **Oracle Instant Client**, meant as a foundation for geospatial application images. Maintained by the Geological Survey of Brazil (SGB/CPRM).
 
 - **Three images from one build:** `devel` to compile, `release-py` to run Python applications, `release-nopy` for the GDAL utilities and C/C++ applications.
 - **Selected drivers:** Oracle Spatial, PostGIS, GeoPackage, Parquet/Arrow, OpenFileGDB, KML, OGC services and more.
@@ -19,7 +19,7 @@ Source code, examples and documentation: <https://github.com/nds-cprm/gdal-oci>
 |---|---|---|---|
 | **Tag** | `<gdal>-py<python>-devel` | `<gdal>-py<python>` | `<gdal>-nopy` |
 | **Purpose** | Compile against GDAL and debug | Base for application images (production) | GDAL utilities and C/C++ applications, without Python |
-| **Base** | `python:3.12-trixie` | `python:3.12-slim-trixie` | `debian:trixie-slim` |
+| **Base** | `python:3.14-trixie` | `python:3.14-slim-trixie` | `debian:trixie-slim` |
 | **Size** | ~2.0 GB | ~620 MB | ~450 MB |
 | **Python** | Virtualenv with `osgeo`, numpy and pyarrow | Same as `devel` | None |
 | **Extras** | Compiler, `cmake`, `swig`, `-dev` packages, headers and GDAL source code | Runtime only | Runtime only |
@@ -36,6 +36,7 @@ Each tag starts with the **GDAL version** (`<gdal>`, the full version), followed
 - The tags without a date are moving: they always point to the latest weekly build.
 - The three images of a version are **always built and published together**. When combining them, use tags from the same build (the same date).
 - The other versions in the image (Debian, Arrow, Oracle Instant Client, numpy) are not part of the tag.
+- Two lines are published: the **current** one, `3.13.4-py3.14` / `3.13.4-nopy`, and the **previous** one, `3.12.4-py3.12` / `3.12.4-nopy`, kept only during the transition. Both are rebuilt every week; use the current one in new projects.
 - The available versions are listed in the Tags tab. Tags that do not follow this pattern are legacy images, not built by this project, and receive **no updates**. Do not use them in new projects.
 
 ## What is included

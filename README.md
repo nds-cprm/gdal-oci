@@ -2,14 +2,14 @@
 
 > Documentação gerada por IA (Claude) e revisada por humanos 
 
-Imagens Docker base com **GDAL 3.12.4 compilado do código-fonte**, bindings Python, Apache Arrow/Parquet (com **pyarrow** compilado contra as mesmas bibliotecas) e **Oracle Instant Client**, para servir de base a imagens de aplicações Python geoespaciais.
+Imagens Docker base com **GDAL 3.13.4 compilado do código-fonte**, bindings Python, Apache Arrow/Parquet (com **pyarrow** compilado contra as mesmas bibliotecas) e **Oracle Instant Client**, para servir de base a imagens de aplicações Python geoespaciais.
 
 O mesmo [Dockerfile](Dockerfile) gera três imagens:
 
 | | `devel` | `release-py` | `release-nopy` |
 |---|---|---|---|
 | **Para quê** | Compilar código contra o GDAL e depurar | Base de imagens de aplicação (produção) | Utilitários do GDAL e aplicações C/C++, sem Python |
-| **Base** | `python:3.12-trixie` | `python:3.12-slim-trixie` | `debian:trixie-slim` |
+| **Base** | `python:3.14-trixie` | `python:3.14-slim-trixie` | `debian:trixie-slim` |
 | **Tamanho** | ~2,0 GB | ~620 MB | ~450 MB |
 | **GDAL** | Binários e bibliotecas, headers, CMake/pkg-config e código-fonte em `/opt/geosgb/src` (sem símbolos de debug; veja [Depuração com gdb](#depuração-com-gdb)) | Binários e bibliotecas | Igual ao `release-py` |
 | **Python** | Virtualenv com os bindings `osgeo`, numpy e pyarrow | Igual ao `devel` | Não tem (nem os utilitários em Python, como `gdal_calc.py`) |
@@ -25,18 +25,19 @@ As imagens são publicadas em `docker.io/ndscprm/gdal`. A tag é formada pela **
 
 | Imagem | Tag | Exemplo |
 |---|---|---|
-| `release-py` | `<gdal>-py<python>` | `docker.io/ndscprm/gdal:3.12.4-py3.12` |
-| `devel` | `<gdal>-py<python>-devel` | `docker.io/ndscprm/gdal:3.12.4-py3.12-devel` |
-| `release-py` (build específico) | `<gdal>-py<python>-<AAAAMMDD>` | `docker.io/ndscprm/gdal:3.12.4-py3.12-20261026` |
-| `devel` (build específico) | `<gdal>-py<python>-devel-<AAAAMMDD>` | `docker.io/ndscprm/gdal:3.12.4-py3.12-devel-20261026` |
-| `release-nopy` | `<gdal>-nopy` | `docker.io/ndscprm/gdal:3.12.4-nopy` |
-| `release-nopy` (build específico) | `<gdal>-nopy-<AAAAMMDD>` | `docker.io/ndscprm/gdal:3.12.4-nopy-20261026` |
+| `release-py` | `<gdal>-py<python>` | `docker.io/ndscprm/gdal:3.13.4-py3.14` |
+| `devel` | `<gdal>-py<python>-devel` | `docker.io/ndscprm/gdal:3.13.4-py3.14-devel` |
+| `release-py` (build específico) | `<gdal>-py<python>-<AAAAMMDD>` | `docker.io/ndscprm/gdal:3.13.4-py3.14-20261228` |
+| `devel` (build específico) | `<gdal>-py<python>-devel-<AAAAMMDD>` | `docker.io/ndscprm/gdal:3.13.4-py3.14-devel-20261228` |
+| `release-nopy` | `<gdal>-nopy` | `docker.io/ndscprm/gdal:3.13.4-nopy` |
+| `release-nopy` (build específico) | `<gdal>-nopy-<AAAAMMDD>` | `docker.io/ndscprm/gdal:3.13.4-nopy-20261228` |
 
-- `<gdal>` é a versão completa do GDAL (`GDAL_VERSION`, ex.: `3.12.4`), e `<python>` é a versão `major.minor` do Python (`PYTHON_VERSION`, ex.: `3.12`). A tag do `release-nopy` não tem `<python>`, porque a imagem não tem Python.
+- `<gdal>` é a versão completa do GDAL (`GDAL_VERSION`, ex.: `3.13.4`), e `<python>` é a versão `major.minor` do Python (`PYTHON_VERSION`, ex.: `3.14`). A tag do `release-nopy` não tem `<python>`, porque a imagem não tem Python.
 - As tags de uma mesma versão (`release-py`, `devel` e `release-nopy`) são **sempre geradas e publicadas juntas, a partir do mesmo build**. Elas são feitas para serem usadas em conjunto (veja [Padrão recomendado](#padrão-recomendado-compilar-no-devel-rodar-no-release-py)).
-- As imagens são **refeitas toda semana** para incorporar as correções de segurança do Debian e do Python. As tags `<gdal>-py<python>[-devel]` e `<gdal>-nopy` são móveis e sempre apontam para o build mais recente. As tags com data (`-<AAAAMMDD>`, em UTC) identificam um build e nunca são sobrescritas; um segundo build no mesmo dia recebe `.2`, `.3`, ... Para fixar exatamente um build, use a tag com data ou o digest (`docker.io/ndscprm/gdal:3.12.4-py3.12@sha256:…`).
+- As imagens são **refeitas toda semana** para incorporar as correções de segurança do Debian e do Python. As tags `<gdal>-py<python>[-devel]` e `<gdal>-nopy` são móveis e sempre apontam para o build mais recente. As tags com data (`-<AAAAMMDD>`, em UTC) identificam um build e nunca são sobrescritas; um segundo build no mesmo dia recebe `.2`, `.3`, ... Para fixar exatamente um build, use a tag com data ou o digest (`docker.io/ndscprm/gdal:3.13.4-py3.14@sha256:…`).
 - As outras versões incluídas na imagem (Debian, Arrow, Oracle Instant Client, numpy) não entram na tag.
 - Nenhuma tag é publicada se o build tiver vulnerabilidade **crítica com correção disponível** (verificação no CI com o Grype). Os CVEs que não se aplicam a esta imagem, por exemplo de drivers do GDAL que não são compilados, estão declarados em [vex/gdal-oci.openvex.json](vex/gdal-oci.openvex.json) (OpenVEX).
+- **Duas linhas publicadas:** a atual, `3.13.4-py3.14` / `3.13.4-nopy`, e a anterior, `3.12.4-py3.12` / `3.12.4-nopy`, mantida **só durante a transição**. As duas saem do mesmo Dockerfile e são refeitas toda semana, com as correções do Debian e do Python. Em projetos novos, use a atual: a anterior deixará de ser atualizada quando as imagens derivadas tiverem migrado.
 - **Tag legada:** a `3.4.3` é de 2023 e não foi gerada por este Dockerfile. Ela é mantida só para compatibilidade, **sem manutenção**: não é refeita, não recebe correções de segurança e não tem SBOM. Não use em projetos novos; migre para uma tag `<gdal>-py<python>`.
 
 ## O que vem incluído
@@ -65,8 +66,8 @@ Tudo fica em `/opt/geosgb`:
 Para conferir dentro do container:
 
 ```bash
-docker run --rm docker.io/ndscprm/gdal:3.12.4-py3.12 ogrinfo --formats
-docker run --rm docker.io/ndscprm/gdal:3.12.4-py3.12 gdalinfo --formats
+docker run --rm docker.io/ndscprm/gdal:3.13.4-py3.14 ogrinfo --formats
+docker run --rm docker.io/ndscprm/gdal:3.13.4-py3.14 gdalinfo --formats
 ```
 
 Para incluir outro driver, ele precisa ser ligado no `cmake` do Dockerfile (veja [CLAUDE.md](CLAUDE.md)).
@@ -75,8 +76,8 @@ Para incluir outro driver, ele precisa ser ligado no `cmake` do Dockerfile (veja
 
 ```bash
 IMAGE=docker.io/ndscprm/gdal
-GDAL_VERSION=3.12.4
-PYTHON_VERSION=3.12
+GDAL_VERSION=3.13.4
+PYTHON_VERSION=3.14
 TAG=${GDAL_VERSION}-py${PYTHON_VERSION}
 
 # devel primeiro; o release-py e o release-nopy reaproveitam o cache dele, então as três saem do mesmo build
@@ -95,7 +96,14 @@ docker push ${IMAGE}:${TAG}
 docker push ${IMAGE}:${GDAL_VERSION}-nopy
 ```
 
-Ao mudar o `GDAL_VERSION`, passe também o `GDAL_SHA256` correspondente (veja [Versões e build args](#versões-e-build-args)). Os valores padrão do Dockerfile correspondem ao GDAL 3.12.4 com Python 3.12.
+Ao mudar o `GDAL_VERSION`, passe também o `GDAL_SHA256` correspondente (veja [Versões e build args](#versões-e-build-args)). Os valores padrão do Dockerfile correspondem ao GDAL 3.13.4 com Python 3.14. Para construir a linha anterior, passe os três valores dela, que estão no job `meta` do [publish-image.yml](.github/workflows/publish-image.yml):
+
+```bash
+docker build \
+  --build-arg GDAL_VERSION=3.12.4 --build-arg PYTHON_VERSION=3.12 \
+  --build-arg GDAL_SHA256=68844ae29557b7efae4292c3b4cb3a3b8a79d14b765b89c5a7b17cbae7fa715a \
+  -t docker.io/ndscprm/gdal:3.12.4-py3.12 .
+```
 
 O build compila o Apache Arrow e o GDAL e leva de 15 a 25 minutos, conforme o número de núcleos da máquina. As arquiteturas suportadas são `linux/amd64` e `linux/arm64` (o Oracle Instant Client tem as duas), e o CI faz o build e o smoke test de ambas.
 
@@ -108,7 +116,7 @@ Os comandos acima servem para testes locais. As imagens publicadas devem sair do
 O virtualenv `/opt/geosgb/venv` vem **ativo por padrão**: `python`, `python3` e `pip` resolvem para ele pelo `PATH`, sem precisar de `activate`. Instale as dependências da aplicação nesse mesmo venv:
 
 ```dockerfile
-FROM docker.io/ndscprm/gdal:3.12.4-py3.12
+FROM docker.io/ndscprm/gdal:3.13.4-py3.14
 
 WORKDIR /app
 COPY requirements.txt .
@@ -176,7 +184,7 @@ O entrypoint (igual no `release-py` e no `devel`) executa os scripts `*.sh` de `
 Arquivos que não terminam em `.sh` são ignorados.
 
 ```dockerfile
-FROM docker.io/ndscprm/gdal:3.12.4-py3.12
+FROM docker.io/ndscprm/gdal:3.13.4-py3.14
 COPY --chmod=755 10-wait-db.sh  /docker-entrypoint.d/
 COPY --chmod=644 20-env.sh      /docker-entrypoint.d/
 ```
@@ -214,11 +222,11 @@ Rodando como root ou com um usuário que já existe na imagem, o script não faz
 ```bash
 # volume para o HOME, gravável pelo grupo 0 (o UID arbitrário roda com GID 0)
 docker volume create dados-app
-docker run --rm -v dados-app:/v docker.io/ndscprm/gdal:3.12.4-py3.12 chmod 0775 /v
+docker run --rm -v dados-app:/v docker.io/ndscprm/gdal:3.13.4-py3.14 chmod 0775 /v
 
 docker run --read-only --tmpfs /tmp --user 12345:0 \
   -e HOME=/home/app -v dados-app:/home/app \
-  docker.io/ndscprm/gdal:3.12.4-py3.12 python app.py
+  docker.io/ndscprm/gdal:3.13.4-py3.14 python app.py
 ```
 
 ```yaml
@@ -282,7 +290,7 @@ Mais detalhes: [Security considerations](https://gdal.org/en/stable/user/securit
 O `release-nopy` é o `release-py` sem Python, para quem só usa os utilitários do GDAL (`gdalinfo`, `ogr2ogr`, `gdal_translate`, `gdalwarp`, a CLI `gdal` etc.) ou a API C/C++. Tem os mesmos drivers, o mesmo entrypoint, o suporte a UID arbitrário (nss_wrapper) e as mesmas recomendações de [Abrindo arquivos enviados por usuários](#abrindo-arquivos-enviados-por-usuários).
 
 ```bash
-docker run --rm -v "$PWD:/data" -w /data docker.io/ndscprm/gdal:3.12.4-nopy \
+docker run --rm -v "$PWD:/data" -w /data docker.io/ndscprm/gdal:3.13.4-nopy \
   ogr2ogr -f Parquet saida.parquet entrada.gpkg
 ```
 
@@ -315,29 +323,29 @@ PKG_CONFIG_PATH=/opt/geosgb/lib/pkgconfig pkg-config --cflags --libs gdal
 Compile no `devel` e copie só o resultado para uma imagem baseada no `release-py`. Como os dois usam os mesmos caminhos e o mesmo GDAL, o binário roda sem ajustes. O exemplo abaixo foi testado:
 
 ```dockerfile
-FROM docker.io/ndscprm/gdal:3.12.4-py3.12-devel AS build
+FROM docker.io/ndscprm/gdal:3.13.4-py3.14-devel AS build
 COPY . /src
 RUN cmake -S /src -B /src/build -DCMAKE_PREFIX_PATH=/opt/geosgb && \
     cmake --build /src/build
 
-FROM docker.io/ndscprm/gdal:3.12.4-py3.12
+FROM docker.io/ndscprm/gdal:3.13.4-py3.14
 COPY --from=build /src/build/app /usr/local/bin/
 CMD ["app"]
 ```
 
 Se o código compilado depender de **outras bibliotecas de sistema** além do GDAL, instale no `release-py` derivado os pacotes de runtime correspondentes (sem `-dev`).
 
-**Use o `devel` e o `release-py` da mesma versão** (ex.: `docker.io/ndscprm/gdal:3.12.4-py3.12-devel` com `docker.io/ndscprm/gdal:3.12.4-py3.12`). Os artefatos compilados num build e copiados para a imagem de outro build podem não bater com o GDAL e o numpy dela.
+**Use o `devel` e o `release-py` da mesma versão** (ex.: `docker.io/ndscprm/gdal:3.13.4-py3.14-devel` com `docker.io/ndscprm/gdal:3.13.4-py3.14`). Os artefatos compilados num build e copiados para a imagem de outro build podem não bater com o GDAL e o numpy dela.
 
 ### Estendendo o virtualenv no `devel`
 
 Pacotes Python com extensões nativas que precisam compilar contra o GDAL da imagem (`fiona`, `rasterio` com `--no-binary`) são instalados no venv `/opt/geosgb/venv` do `devel`, e o venv inteiro é copiado para o `release-py`:
 
 ```dockerfile
-FROM docker.io/ndscprm/gdal:3.12.4-py3.12-devel AS build
+FROM docker.io/ndscprm/gdal:3.13.4-py3.14-devel AS build
 RUN pip install --no-cache-dir --no-binary fiona "fiona==1.10.1"
 
-FROM docker.io/ndscprm/gdal:3.12.4-py3.12
+FROM docker.io/ndscprm/gdal:3.13.4-py3.14
 COPY --from=build /opt/geosgb/venv /opt/geosgb/venv
 ```
 
@@ -348,17 +356,17 @@ O exemplo completo, com verificação no build e os cuidados (o `COPY` substitui
 Um binário compilado no `devel` que não usa Python também roda no `release-nopy`, que tem o mesmo GDAL nos mesmos caminhos e é menor que o `release-py`:
 
 ```dockerfile
-FROM docker.io/ndscprm/gdal:3.12.4-py3.12-devel AS build
+FROM docker.io/ndscprm/gdal:3.13.4-py3.14-devel AS build
 COPY . /src
 RUN cmake -S /src -B /src/build -DCMAKE_PREFIX_PATH=/opt/geosgb && \
     cmake --build /src/build
 
-FROM docker.io/ndscprm/gdal:3.12.4-nopy
+FROM docker.io/ndscprm/gdal:3.13.4-nopy
 COPY --from=build /src/build/app /usr/local/bin/
 CMD ["app"]
 ```
 
-Use o `devel` e o `release-nopy` do mesmo build (a tag datada de um corresponde à do outro, ex.: `3.12.4-py3.12-devel-20261026` e `3.12.4-nopy-20261026`).
+Use o `devel` e o `release-nopy` do mesmo build (a tag datada de um corresponde à do outro, ex.: `3.13.4-py3.14-devel-20261228` e `3.13.4-nopy-20261228`).
 
 ### Depuração com gdb
 
@@ -384,9 +392,9 @@ O container precisa da permissão de ptrace (`--cap-add=SYS_PTRACE --security-op
 
 | Arg | Padrão |
 |---|---|
-| `PYTHON_VERSION` | `3.12` |
+| `PYTHON_VERSION` | `3.14` |
 | `DEBIAN_VERSION` | `trixie` |
-| `GDAL_VERSION` / `GDAL_SHA256` | `3.12.4` / SHA256 do tarball |
+| `GDAL_VERSION` / `GDAL_SHA256` | `3.13.4` / SHA256 do tarball |
 | `ARROW_VERSION` / `ARROW_SHA256` | `26.0.0` / SHA256 do tarball |
 | `THRIFT_VERSION` / `THRIFT_SHA256` | `0.25.0` / SHA256 do tarball |
 | `GDAL_BUILD_TYPE` | `Release` (sem símbolos de debug). `RelWithDebInfo` acrescenta os símbolos ao `devel`, para depurar; o código-fonte fica no `devel` nos dois casos (veja [Depuração com gdb](#depuração-com-gdb)); o código das três imagens é o mesmo |
@@ -399,7 +407,7 @@ Todos os downloads são verificados contra valores fixados no repositório: o SH
 
 O Apache Arrow/Parquet é compilado do código-fonte, e não instalado do repositório apt do Arrow, para que o Parquet use uma versão do Apache Thrift com as correções de segurança em dia. O Thrift do Debian trixie (0.19) tem CVEs abertos e sem previsão de correção. O Thrift fica embutido no `libparquet.so` (link estático), então não aparece como pacote na imagem. O pyarrow é compilado do mesmo código-fonte, porque a wheel do PyPI traz um Arrow C++ próprio, e assim ficariam duas cópias do Arrow no container.
 
-**SBOM.** As imagens publicadas têm attestations de SBOM (SPDX) e de provenance. Para ver: `docker buildx imagetools inspect docker.io/ndscprm/gdal:3.12.4-py3.12 --format '{{ json .SBOM }}'`. Os componentes que não vêm do apt (GDAL, Arrow, Thrift, xsimd, simdjson, Oracle Instant Client) e o RapidJSON, que vem do apt mas fica compilado dentro do `libarrow.so`, também ficam descritos em CycloneDX em `/opt/geosgb/share/sbom/`, dentro da imagem. Para analisar a imagem com o Grype, use a attestation (`grype sbom:<arquivo SPDX>`). Analisando a imagem direto, o Grype não lê esses arquivos. Outra opção é gerar o SBOM com `syft <imagem> --select-catalogers +sbom-cataloger -o spdx-json` e passá-lo ao Grype.
+**SBOM.** As imagens publicadas têm attestations de SBOM (SPDX) e de provenance. Para ver: `docker buildx imagetools inspect docker.io/ndscprm/gdal:3.13.4-py3.14 --format '{{ json .SBOM }}'`. Os componentes que não vêm do apt (GDAL, Arrow, Thrift, xsimd, simdjson, Oracle Instant Client) e o RapidJSON, que vem do apt mas fica compilado dentro do `libarrow.so`, também ficam descritos em CycloneDX em `/opt/geosgb/share/sbom/`, dentro da imagem. Para analisar a imagem com o Grype, use a attestation (`grype sbom:<arquivo SPDX>`). Analisando a imagem direto, o Grype não lê esses arquivos. Outra opção é gerar o SBOM com `syft <imagem> --select-catalogers +sbom-cataloger -o spdx-json` e passá-lo ao Grype.
 
 ## Workflow reutilizável
 
@@ -407,7 +415,7 @@ O [reusable-publish-image.yml](.github/workflows/reusable-publish-image.yml) é 
 
 1. **`prepare`**: resolve a versão (entrada `version` ou a linha `ARG <version-arg>=<versão>` do Dockerfile, validada por `version-pattern`) e confere as variantes.
 2. **`build`**: um job por arquitetura, em runner nativo (`amd64` em `ubuntu-24.04` e `arm64` em `ubuntu-24.04-arm`, sem QEMU). Todas as variantes saem de uma única chamada do Bake, então os estágios que elas têm em comum são construídos uma vez só: a `-devel` e a release saem do mesmo build. As imagens são publicadas só por digest, com attestations de SBOM e de provenance, e o `test` de cada variante roda no próprio runner.
-3. **`scan`**: Trivy e Grype nas variantes com `"scan": true`, antes de existir qualquer tag. Os relatórios vão para o code scanning (categorias `trivy-<variante>-<arch>` e `grype-<variante>-<arch>`). O Trivy analisa a imagem (pacotes Debian e Python). O Grype analisa a attestation de SBOM, que inclui os CycloneDX desta imagem em `/opt/geosgb/share/sbom`, então também enxerga o GDAL, o Arrow e o Thrift herdados, que o Trivy não casa (ele não usa CPE). Para não duplicar alertas (o code scanning não junta os de ferramentas diferentes), o SARIF do Grype só leva o que o Trivy não reportou, pelo par vulnerabilidade e pacote; os IDs GHSA do Grype são traduzidos para o CVE pelo banco de advisories do GitHub. O gate do `fail-on-severity` continua com o resultado completo do Grype. O job não recebe o token de push do Docker Hub: lê as imagens sem login, ou com o secret opcional `DOCKERHUB_READ_TOKEN`, um token só de leitura. Com `sbom-require`, o job falha se a attestation não tiver um dos pacotes listados. Com `fail-on-severity`, uma vulnerabilidade com correção disponível, dessa severidade ou acima e fora do VEX, falha o job.
+3. **`scan`**: Trivy e Grype nas variantes com `"scan": true`, antes de existir qualquer tag. Os relatórios vão para o code scanning (categorias `trivy-<variante>-<arch>` e `grype-<variante>-<arch>`, com `-<key>` no fim se houver `key`). O Trivy analisa a imagem (pacotes Debian e Python). O Grype analisa a attestation de SBOM, que inclui os CycloneDX desta imagem em `/opt/geosgb/share/sbom`, então também enxerga o GDAL, o Arrow e o Thrift herdados, que o Trivy não casa (ele não usa CPE). Para não duplicar alertas (o code scanning não junta os de ferramentas diferentes), o SARIF do Grype só leva o que o Trivy não reportou, pelo par vulnerabilidade e pacote; os IDs GHSA do Grype são traduzidos para o CVE pelo banco de advisories do GitHub. O gate do `fail-on-severity` continua com o resultado completo do Grype. O job não recebe o token de push do Docker Hub: lê as imagens sem login, ou com o secret opcional `DOCKERHUB_READ_TOKEN`, um token só de leitura. Com `sbom-require`, o job falha se a attestation não tiver um dos pacotes listados. Com `fail-on-severity`, uma vulnerabilidade com correção disponível, dessa severidade ou acima e fora do VEX, falha o job.
 4. **`merge`**: cria as tags multiplataforma: a móvel (`tag` da variante) e a datada, `<tag>-<AAAAMMDD>` (UTC; `.2`, `.3`... nos builds seguintes do mesmo dia, nunca sobrescrita). O sufixo é calculado sobre a primeira variante e vale para todas.
 
 Uma falha no teste ou no scan de qualquer variante ou arquitetura impede a criação das tags. Com `push: false` (pull requests), as imagens só são construídas, carregadas no runner e testadas: sem scan, sem tags e sem os secrets.
@@ -448,6 +456,7 @@ jobs:
 | `version-arg` | (obrigatória) | `ARG` do Dockerfile com a versão padrão, numa linha `ARG <nome>=<versão>` |
 | `version` | vazio | Versão no lugar da do Dockerfile; também é passada como `--build-arg <version-arg>=<versão>` |
 | `version-pattern` | `^[0-9]+\.[0-9]+\.[0-9]+$` | Expressão regular (ERE) que a versão precisa satisfazer |
+| `key` | vazio | Identifica a chamada quando um workflow publica mais de uma versão da mesma imagem (`[a-z0-9.-]`): separa os artifacts, o cache e as categorias do SARIF de cada uma. As tags também precisam ser diferentes |
 | `context` / `dockerfile` | `.` / `Dockerfile` | Contexto do build e Dockerfile, relativo ao contexto |
 | `build-args` | vazio | Build args extras, um `CHAVE=valor` por linha |
 | `labels` | vazio | Labels extras, um `CHAVE=valor` por linha, com `{version}` substituído. `org.opencontainers.image.created`, `revision` e `source` são sempre definidos |
@@ -479,15 +488,16 @@ Saídas:
 | `tags` | Array JSON com as tags criadas (vazio com `push: false`) |
 | `images` | Objeto JSON, variante → imagem criada, fixada pelo digest do índice: `<imagem>:<tag>-<AAAAMMDD>@sha256:...` (sem tags datadas, `<imagem>:<tag>@sha256:...`). O CI desta imagem a usa para disparar as derivadas |
 
-O cache do GHA e os artifacts de digests levam o nome da imagem (`<nome>-<arch>`), então um repositório pode chamar o workflow para mais de uma imagem. As actions são fixadas por SHA de commit e atualizadas pelo Dependabot deste repositório. Uma mudança no workflow vale para todos os projetos que o chamam pelo mesmo `ref`: verifique-os antes de publicá-la.
+O cache do GHA e os artifacts de digests levam o nome da imagem (`<nome>-<arch>`, ou `<key>-<nome>-<arch>`), então um repositório pode chamar o workflow para mais de uma imagem ou, com `key`, para mais de uma versão da mesma. As actions são fixadas por SHA de commit e atualizadas pelo Dependabot deste repositório. Uma mudança no workflow vale para todos os projetos que o chamam pelo mesmo `ref`: verifique-os antes de publicá-la.
 
 ## Rebuild das imagens derivadas
 
 As imagens derivadas (mapserver-oci, mapproxy-oci e pygeoapi-oci) não têm build agendado próprio. Quem as reconstrói é o CI deste repositório: depois que o workflow reutilizável publica as tags novas da `ndscprm/gdal`, o job `dispatch` do [publish-image.yml](.github/workflows/publish-image.yml) dispara o `publish-image.yml` de cada uma (`workflow_dispatch` no branch `main`). Uma base nova invalida todas as camadas, então cada imagem derivada é reconstruída por inteiro, com os pacotes atuais do Debian e do PyPI.
 
-- O disparo só acontece se a base foi publicada. Se o build, o smoke test ou o gate de vulnerabilidades da base falhar, nenhuma tag é criada e as derivadas não são disparadas.
+- Cada derivada recebe as imagens de **uma só linha** da base, definida na matriz do job `dispatch`: a mapserver-oci e a mapproxy-oci, a atual (`3.13.4-py3.14`); a pygeoapi-oci, a anterior (`3.12.4-py3.12`), porque o CI e os locks dela só aceitam Python 3.12. As duas linhas não podem ir para a mesma derivada, porque as tags dela não levam a versão do GDAL e um build sobrescreveria o outro. Para migrar uma derivada, troque o `base` dela de `image-previous` para `image`.
+- O disparo só acontece se a linha da base usada pela derivada foi publicada. Se o build, o smoke test ou o gate de vulnerabilidades dessa linha falhar, nenhuma tag dela é criada e a derivada não é disparada (o job emite um aviso). A outra linha não é afetada.
 - No rebuild semanal (`schedule`), o disparo é sempre feito. No disparo manual, depende da opção **dispatch-derived** (marcada por padrão); desmarque-a para testar a base sem reconstruir as derivadas.
-- O disparo leva o nome completo das imagens publicadas, a tag datada fixada pelo digest (por exemplo, `docker.io/ndscprm/gdal:3.12.4-py3.12-20261026@sha256:...`), nas entradas `image_devel`, `image_py` e `image_nopy`. O workflow da imagem derivada as repassa como build args `GDAL_IMAGE_DEVEL`, `GDAL_IMAGE_PY` e `GDAL_IMAGE_NOPY`. Assim a imagem derivada é sempre construída sobre as imagens exatas que acabaram de sair daqui, inclusive depois de um upgrade do GDAL ou do Python, e o esquema de nomes das tags fica só neste repositório. O padrão do Dockerfile dela (as tags móveis) só vale para builds locais e disparos manuais sem essas entradas.
+- O disparo leva o nome completo das imagens publicadas, a tag datada fixada pelo digest (por exemplo, `docker.io/ndscprm/gdal:3.13.4-py3.14-20261228@sha256:...`), nas entradas `image_devel`, `image_py` e `image_nopy`. O workflow da imagem derivada as repassa como build args `GDAL_IMAGE_DEVEL`, `GDAL_IMAGE_PY` e `GDAL_IMAGE_NOPY`. Assim a imagem derivada é sempre construída sobre as imagens exatas que acabaram de sair daqui, inclusive depois de um upgrade do GDAL ou do Python, e o esquema de nomes das tags fica só neste repositório. O padrão do Dockerfile dela (as tags móveis) só vale para builds locais e disparos manuais sem essas entradas.
 - O `GITHUB_TOKEN` não dispara workflows de outros repositórios. Cada job do `dispatch` gera um token de curta duração de um **GitHub App da organização**, restrito ao repositório que vai disparar e à permissão *Actions: write*, e o revoga no fim do job.
 
 ### Cadastrando o GitHub App
